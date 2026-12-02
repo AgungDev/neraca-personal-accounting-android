@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.NERACA" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/neraca_bg_light</item>
+    </style>
+
+    <style name="Theme.NERACA.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/neraca_emerald_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.NERACA</item>
+    </style>
+</resources>

@@ -1,0 +1,55 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Vertical pillar -->
+    <path
+        android:pathData="M54,30 L54,76"
+        android:strokeWidth="3.5"
+        android:strokeColor="#5AE0BD"
+        android:strokeLineCap="round" />
+    <!-- Base pedestal -->
+    <path
+        android:pathData="M39,78 L69,78"
+        android:strokeWidth="3.5"
+        android:strokeColor="#5AE0BD"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M45,73 L63,73"
+        android:strokeWidth="2.8"
+        android:strokeColor="#5AE0BD"
+        android:strokeLineCap="round" />
+    <!-- Horizontal beam -->
+    <path
+        android:pathData="M30,36 L78,36"
+        android:strokeWidth="3.5"
+        android:strokeColor="#5AE0BD"
+        android:strokeLineCap="round" />
+    <!-- Fulcrum pivot -->
+    <path
+        android:fillColor="#E7BC66"
+        android:pathData="M54,32 A4,4 0 1,1 53.99,32 Z" />
+    <!-- Left pan strings & bowl -->
+    <path
+        android:pathData="M31,36 L24,54 M31,36 L38,54"
+        android:strokeWidth="2.2"
+        android:strokeColor="#B7F3E2"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M23,54 Q31,61 39,54"
+        android:strokeWidth="3"
+        android:strokeColor="#E7BC66"
+        android:strokeLineCap="round" />
+    <!-- Right pan strings & bowl -->
+    <path
+        android:pathData="M77,36 L70,54 M77,36 L84,54"
+        android:strokeWidth="2.2"
+        android:strokeColor="#B7F3E2"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M69,54 Q77,61 85,54"
+        android:strokeWidth="3"
+        android:strokeColor="#E7BC66"
+        android:strokeLineCap="round" />
+</vector>
