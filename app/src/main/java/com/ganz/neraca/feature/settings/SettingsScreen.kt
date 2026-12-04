@@ -126,6 +126,12 @@ fun SettingsScreen(
         }
     }
 
+    val versionName = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "1.1.0"
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -150,7 +156,7 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "v1.0.1",
+                    text = "v$versionName",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
