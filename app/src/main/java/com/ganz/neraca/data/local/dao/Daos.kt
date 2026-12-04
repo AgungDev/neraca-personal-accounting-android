@@ -2,11 +2,10 @@ package com.ganz.neraca.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Embedded
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Relation
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.ganz.neraca.data.local.entity.AccountEntity
 import com.ganz.neraca.data.local.entity.AccountingPeriodEntity
 import com.ganz.neraca.data.local.entity.AppSettingsEntity
@@ -48,10 +47,10 @@ interface AccountDao {
     )
     suspend fun countPostedLines(accountId: String): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(account: AccountEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(accounts: List<AccountEntity>)
 
     @Query("DELETE FROM accounts WHERE id = :accountId")
@@ -72,10 +71,10 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): CategoryEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(category: CategoryEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(categories: List<CategoryEntity>)
 
     @Query("DELETE FROM categories")
@@ -96,10 +95,10 @@ interface AccountingPeriodDao {
     @Query("SELECT * FROM accounting_periods WHERE status = 'OPEN' ORDER BY startDate DESC")
     suspend fun getOpenPeriods(): List<AccountingPeriodEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(period: AccountingPeriodEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(periods: List<AccountingPeriodEntity>)
 
     @Query("UPDATE accounting_periods SET status = :status, closedAt = :closedAt WHERE id = :periodId")
@@ -120,10 +119,10 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): TransactionEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(transaction: TransactionEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(transactions: List<TransactionEntity>)
 
     @Query("UPDATE transactions SET status = :status, updatedAt = :updatedAt WHERE id = :id")
@@ -167,13 +166,13 @@ interface JournalDao {
     @Query("SELECT COUNT(*) FROM journal_entries WHERE journalNumber LIKE :prefix || '%'")
     suspend fun countByNumberPrefix(prefix: String): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertEntry(entry: JournalEntryEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertEntries(entries: List<JournalEntryEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertLines(lines: List<JournalLineEntity>)
 
     @Query("DELETE FROM journal_lines WHERE journalEntryId = :journalEntryId")
@@ -200,7 +199,7 @@ interface AppSettingsDao {
     @Query("SELECT * FROM app_settings WHERE id = 'default' LIMIT 1")
     suspend fun get(): AppSettingsEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(settings: AppSettingsEntity)
 
     @Query("DELETE FROM app_settings")

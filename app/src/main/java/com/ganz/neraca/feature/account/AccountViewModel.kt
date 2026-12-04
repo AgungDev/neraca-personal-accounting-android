@@ -26,7 +26,9 @@ data class AccountFormState(
     val type: AccountType = AccountType.ASSET,
     val subType: AccountSubType = AccountSubType.CASH,
     val description: String = "",
-    val isSystem: Boolean = false
+    val isSystem: Boolean = false,
+    val isActive: Boolean = true,
+    val createdAt: Long? = null
 )
 
 data class AccountUiState(
@@ -115,7 +117,9 @@ class AccountViewModel @Inject constructor(
                     type = account.type,
                     subType = account.subType,
                     description = account.description,
-                    isSystem = account.isSystem
+                    isSystem = account.isSystem,
+                    isActive = account.isActive,
+                    createdAt = account.createdAt
                 )
             )
         }
@@ -181,8 +185,9 @@ class AccountViewModel @Inject constructor(
                 type = form.type,
                 subType = form.subType,
                 description = form.description.trim(),
-                isActive = true,
-                isSystem = form.isSystem
+                isActive = form.isActive,
+                isSystem = form.isSystem,
+                createdAt = form.createdAt ?: System.currentTimeMillis()
             )
             accountRepository.saveAccount(account)
             localState.update {
