@@ -5,9 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.ganz.neraca.core.common.DateUtils
 import com.ganz.neraca.domain.model.AccountingPeriod
 import com.ganz.neraca.domain.model.AppSettings
+import com.ganz.neraca.domain.model.AppVersionHistory
+import com.ganz.neraca.domain.model.InstalledAppVersion
 import com.ganz.neraca.domain.model.PeriodStatus
 import com.ganz.neraca.domain.model.ThemeMode
 import com.ganz.neraca.domain.repository.AccountingPeriodRepository
+import com.ganz.neraca.domain.repository.AppVersionRepository
 import com.ganz.neraca.domain.repository.BackupRepository
 import com.ganz.neraca.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,6 +28,8 @@ import javax.inject.Inject
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val periods: List<AccountingPeriod> = emptyList(),
+    val versionHistory: AppVersionHistory = AppVersionHistory(),
+    val installedVersion: InstalledAppVersion = InstalledAppVersion("1.2.0", 5L),
     val infoMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -33,26 +38,52 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val periodRepository: AccountingPeriodRepository,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val appVersionRepository: AppVersionRepository
 ) : ViewModel() {
 
     private val messages = MutableStateFlow<Pair<String?, String?>>(null to null)
+    private val versionHistory = MutableStateFlow(AppVersionHistory())
+
+    init {
+        loadVersionHistory()
+    }
+
+    private fun loadVersionHistory() {
+        viewModelScope.launch {
+            appVersionRepository.getAppVersionHistory()
+                .onSuccess { history ->
+                    versionHistory.value = history
+                }
+                .onFailure {
+                    val installed = appVersionRepository.getInstalledAppVersion()
+                    versionHistory.value = AppVersionHistory(
+                        appName = "NERACA",
+                        latestVersion = installed.versionName,
+                        versions = emptyList()
+                    )
+                }
+        }
+    }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.observeSettings(),
         periodRepository.observePeriods(),
+        versionHistory,
         messages
-    ) { settings, periods, msg ->
+    ) { settings, periods, history, msg ->
         SettingsUiState(
             settings = settings,
             periods = periods,
+            versionHistory = history,
+            installedVersion = appVersionRepository.getInstalledAppVersion(),
             infoMessage = msg.first,
             errorMessage = msg.second
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SettingsUiState()
+        initialValue = SettingsUiState(installedVersion = appVersionRepository.getInstalledAppVersion())
     )
 
     fun updateUserName(name: String) {

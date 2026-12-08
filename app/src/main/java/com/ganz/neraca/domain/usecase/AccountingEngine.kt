@@ -2,15 +2,18 @@ package com.ganz.neraca.domain.usecase
 
 import com.ganz.neraca.core.common.DateUtils
 import com.ganz.neraca.domain.model.Account
+import com.ganz.neraca.domain.model.AccountSubType
 import com.ganz.neraca.domain.model.AccountType
 import com.ganz.neraca.domain.model.AccountWithBalance
 import com.ganz.neraca.domain.model.AccountingPeriod
 import com.ganz.neraca.domain.model.BalanceSheetReport
+import com.ganz.neraca.domain.model.CashFlowCategory
 import com.ganz.neraca.domain.model.CashFlowItem
 import com.ganz.neraca.domain.model.CashFlowStatementReport
 import com.ganz.neraca.domain.model.DashboardSummary
 import com.ganz.neraca.domain.model.EquityChangeReport
 import com.ganz.neraca.domain.model.FinancialReportBundle
+import com.ganz.neraca.domain.model.FixedAssetDepreciation
 import com.ganz.neraca.domain.model.IncomeStatementReport
 import com.ganz.neraca.domain.model.JournalEntry
 import com.ganz.neraca.domain.model.JournalLine
@@ -171,6 +174,94 @@ class AccountingEngine @Inject constructor() {
         return Result.success(reversingEntry)
     }
 
+    fun calculateAnnualDepreciation(asset: FixedAssetDepreciation): Result<Long> {
+        if (asset.usefulLifeYears <= 0) {
+            return Result.failure(IllegalArgumentException("Umur manfaat aset harus lebih dari 0 tahun."))
+        }
+        if (asset.acquisitionCost <= asset.salvageValue) {
+            return Result.failure(IllegalArgumentException("Harga perolehan harus lebih besar dari nilai residu."))
+        }
+        val depreciableBase = asset.acquisitionCost - asset.salvageValue
+        val annualDepreciation = depreciableBase / asset.usefulLifeYears
+        return Result.success(annualDepreciation)
+    }
+
+    fun buildDepreciationJournal(
+        asset: FixedAssetDepreciation,
+        period: AccountingPeriod,
+        postedEntries: List<JournalEntry>,
+        journalNumber: String
+    ): Result<JournalEntry> {
+        val annualResult = calculateAnnualDepreciation(asset)
+        if (annualResult.isFailure) return Result.failure(annualResult.exceptionOrNull()!!)
+
+        val annualDepreciation = annualResult.getOrThrow()
+        val monthlyDepreciation = annualDepreciation / 12L
+        if (monthlyDepreciation <= 0L) {
+            return Result.failure(IllegalArgumentException("Nilai penyusutan bulanan terlalu kecil (0)."))
+        }
+
+        val depreciableBase = asset.acquisitionCost - asset.salvageValue
+
+        val priorAccumulated = postedEntries
+            .filter { it.status == JournalStatus.POSTED || it.status == JournalStatus.REVERSED }
+            .flatMap { it.lines }
+            .filter { it.accountId == asset.accumulatedDepreciationAccountId }
+            .sumOf { it.credit - it.debit }
+
+        if (priorAccumulated >= depreciableBase) {
+            return Result.failure(IllegalStateException("Aset sudah disusutkan penuh hingga nilai residu."))
+        }
+
+        val effectiveDepreciation = minOf(monthlyDepreciation, depreciableBase - priorAccumulated)
+
+        val duplicateCheck = postedEntries.any { entry ->
+            entry.type == JournalType.ADJUSTING &&
+                entry.periodId == period.id &&
+                entry.lines.any { it.accountId == asset.accumulatedDepreciationAccountId }
+        }
+        if (duplicateCheck) {
+            return Result.failure(IllegalStateException("Jurnal penyusutan untuk aset ini pada periode ${period.name} sudah diposting."))
+        }
+
+        val newId = UUID.randomUUID().toString()
+        val lines = listOf(
+            JournalLine(
+                id = UUID.randomUUID().toString(),
+                journalEntryId = newId,
+                accountId = asset.depreciationExpenseAccountId,
+                description = "Beban Penyusutan Periode ${period.name}",
+                debit = effectiveDepreciation,
+                credit = 0L,
+                lineOrder = 0
+            ),
+            JournalLine(
+                id = UUID.randomUUID().toString(),
+                journalEntryId = newId,
+                accountId = asset.accumulatedDepreciationAccountId,
+                description = "Akumulasi Penyusutan Periode ${period.name}",
+                debit = 0L,
+                credit = effectiveDepreciation,
+                lineOrder = 1
+            )
+        )
+
+        val entry = JournalEntry(
+            id = newId,
+            journalNumber = journalNumber,
+            date = period.endDate,
+            description = "Jurnal Penyesuaian Penyusutan Aset Periode ${period.name}",
+            type = JournalType.ADJUSTING,
+            status = JournalStatus.POSTED,
+            transactionId = null,
+            periodId = period.id,
+            lines = lines,
+            createdAt = System.currentTimeMillis(),
+            postedAt = System.currentTimeMillis()
+        )
+        return validateJournalLines(entry.lines).map { entry }
+    }
+
     fun buildClosingJournal(
         period: AccountingPeriod,
         accounts: List<Account>,
@@ -180,6 +271,12 @@ class AccountingEngine @Inject constructor() {
     ): Result<JournalEntry> {
         if (period.status == PeriodStatus.CLOSED) {
             return Result.failure(IllegalStateException("Periode ${period.name} sudah ditutup."))
+        }
+        val existingClosing = postedEntries.any {
+            it.periodId == period.id && it.type == JournalType.CLOSING && it.status == JournalStatus.POSTED
+        }
+        if (existingClosing) {
+            return Result.failure(IllegalStateException("Jurnal penutup untuk periode ${period.name} sudah ada."))
         }
         val effectiveEntries = postedEntries.filter {
             (it.status == JournalStatus.POSTED || it.status == JournalStatus.REVERSED) &&
@@ -277,7 +374,9 @@ class AccountingEngine @Inject constructor() {
 
     fun buildLedgerRows(
         account: Account,
-        entries: List<JournalEntry>
+        entries: List<JournalEntry>,
+        startDate: LocalDate? = null,
+        endDate: LocalDate? = null
     ): List<LedgerRow> {
         val postedEntries = entries
             .filter { it.status == JournalStatus.POSTED || it.status == JournalStatus.REVERSED }
@@ -286,7 +385,38 @@ class AccountingEngine @Inject constructor() {
         val rows = mutableListOf<LedgerRow>()
         var runningBalance = 0L
 
-        for (entry in postedEntries) {
+        if (startDate != null) {
+            val priorEntries = postedEntries.filter { it.date.isBefore(startDate) }
+            var openingDebit = 0L
+            var openingCredit = 0L
+            for (entry in priorEntries) {
+                for (line in entry.lines) {
+                    if (line.accountId == account.id) {
+                        openingDebit += line.debit
+                        openingCredit += line.credit
+                    }
+                }
+            }
+            runningBalance = computeBalance(account.type, openingDebit, openingCredit)
+
+            rows += LedgerRow(
+                journalEntryId = "opening-${account.id}",
+                journalNumber = "SALDO-AWAL",
+                date = startDate,
+                description = "Saldo Awal Periode",
+                journalType = JournalType.OPENING,
+                debit = if (account.type.normalBalance == NormalBalance.DEBIT && runningBalance > 0) runningBalance else 0L,
+                credit = if (account.type.normalBalance == NormalBalance.CREDIT && runningBalance > 0) runningBalance else 0L,
+                runningBalance = runningBalance
+            )
+        }
+
+        val periodEntries = postedEntries.filter { entry ->
+            (startDate == null || !entry.date.isBefore(startDate)) &&
+                (endDate == null || !entry.date.isAfter(endDate))
+        }
+
+        for (entry in periodEntries) {
             for (line in entry.lines) {
                 if (line.accountId == account.id) {
                     runningBalance += computeBalance(account.type, line.debit, line.credit)
@@ -517,7 +647,8 @@ class AccountingEngine @Inject constructor() {
             .toSet()
 
         val validEntries = entries.filter {
-            it.status == JournalStatus.POSTED || it.status == JournalStatus.REVERSED
+            (it.status == JournalStatus.POSTED || it.status == JournalStatus.REVERSED) &&
+                it.type != JournalType.CLOSING
         }
 
         val openingCashBalance = validEntries
@@ -527,8 +658,12 @@ class AccountingEngine @Inject constructor() {
             .sumOf { it.debit - it.credit }
 
         val accountMap = accounts.associateBy { it.id }
-        val inflowGrouped = linkedMapOf<String, Long>()
-        val outflowGrouped = linkedMapOf<String, Long>()
+        val operatingInflowMap = linkedMapOf<String, Long>()
+        val operatingOutflowMap = linkedMapOf<String, Long>()
+        val investingInflowMap = linkedMapOf<String, Long>()
+        val investingOutflowMap = linkedMapOf<String, Long>()
+        val financingInflowMap = linkedMapOf<String, Long>()
+        val financingOutflowMap = linkedMapOf<String, Long>()
 
         val periodEntries = validEntries.filter {
             !it.date.isBefore(startDate) && !it.date.isAfter(endDate)
@@ -537,27 +672,50 @@ class AccountingEngine @Inject constructor() {
         for (entry in periodEntries) {
             val cashLines = entry.lines.filter { it.accountId in cashAccountIds }
             if (cashLines.isEmpty()) continue
-            val nonCashLines = entry.lines.filter { it.accountId !in cashAccountIds }
+            val netCashDelta = cashLines.sumOf { it.debit - it.credit }
+            if (netCashDelta == 0L) continue // Internal transfer has 0 net cash delta
 
-            // Pure internal cash-to-cash transfer does not change total cash balance
+            val nonCashLines = entry.lines.filter { it.accountId !in cashAccountIds }
             if (nonCashLines.isEmpty()) continue
 
-            val netCashDelta = cashLines.sumOf { it.debit - it.credit }
-            val label = nonCashLines.firstOrNull()?.let { line ->
-                accountMap[line.accountId]?.name ?: line.accountName
-            }?.ifBlank { entry.description } ?: entry.description
+            val primaryNonCashLine = nonCashLines.firstOrNull()
+            val counterAccount = primaryNonCashLine?.let { accountMap[it.accountId] }
+            val label = counterAccount?.name ?: primaryNonCashLine?.accountName ?: entry.description
+
+            val category = classifyCashFlowCategory(counterAccount)
 
             if (netCashDelta > 0L) {
-                inflowGrouped[label] = (inflowGrouped[label] ?: 0L) + netCashDelta
+                when (category) {
+                    CashFlowCategory.OPERATING -> operatingInflowMap[label] = (operatingInflowMap[label] ?: 0L) + netCashDelta
+                    CashFlowCategory.INVESTING -> investingInflowMap[label] = (investingInflowMap[label] ?: 0L) + netCashDelta
+                    CashFlowCategory.FINANCING -> financingInflowMap[label] = (financingInflowMap[label] ?: 0L) + netCashDelta
+                }
             } else if (netCashDelta < 0L) {
-                outflowGrouped[label] = (outflowGrouped[label] ?: 0L) + abs(netCashDelta)
+                val amount = abs(netCashDelta)
+                when (category) {
+                    CashFlowCategory.OPERATING -> operatingOutflowMap[label] = (operatingOutflowMap[label] ?: 0L) + amount
+                    CashFlowCategory.INVESTING -> investingOutflowMap[label] = (investingOutflowMap[label] ?: 0L) + amount
+                    CashFlowCategory.FINANCING -> financingOutflowMap[label] = (financingOutflowMap[label] ?: 0L) + amount
+                }
             }
         }
 
-        val inflows = inflowGrouped.map { CashFlowItem(it.key, it.value) }.sortedByDescending { it.amount }
-        val outflows = outflowGrouped.map { CashFlowItem(it.key, it.value) }.sortedByDescending { it.amount }
-        val totalInflow = inflows.sumOf { it.amount }
-        val totalOutflow = outflows.sumOf { it.amount }
+        val opInflows = operatingInflowMap.map { CashFlowItem(it.key, it.value, CashFlowCategory.OPERATING) }.sortedByDescending { it.amount }
+        val opOutflows = operatingOutflowMap.map { CashFlowItem(it.key, it.value, CashFlowCategory.OPERATING) }.sortedByDescending { it.amount }
+        val netOp = opInflows.sumOf { it.amount } - opOutflows.sumOf { it.amount }
+
+        val invInflows = investingInflowMap.map { CashFlowItem(it.key, it.value, CashFlowCategory.INVESTING) }.sortedByDescending { it.amount }
+        val invOutflows = investingOutflowMap.map { CashFlowItem(it.key, it.value, CashFlowCategory.INVESTING) }.sortedByDescending { it.amount }
+        val netInv = invInflows.sumOf { it.amount } - invOutflows.sumOf { it.amount }
+
+        val finInflows = financingInflowMap.map { CashFlowItem(it.key, it.value, CashFlowCategory.FINANCING) }.sortedByDescending { it.amount }
+        val finOutflows = financingOutflowMap.map { CashFlowItem(it.key, it.value, CashFlowCategory.FINANCING) }.sortedByDescending { it.amount }
+        val netFin = finInflows.sumOf { it.amount } - finOutflows.sumOf { it.amount }
+
+        val allInflows = opInflows + invInflows + finInflows
+        val allOutflows = opOutflows + invOutflows + finOutflows
+        val totalInflow = allInflows.sumOf { it.amount }
+        val totalOutflow = allOutflows.sumOf { it.amount }
         val netCashFlow = totalInflow - totalOutflow
 
         return CashFlowStatementReport(
@@ -565,13 +723,35 @@ class AccountingEngine @Inject constructor() {
             endDate = endDate,
             periodName = periodName,
             openingCashBalance = openingCashBalance,
-            inflows = inflows,
-            outflows = outflows,
+            operatingInflows = opInflows,
+            operatingOutflows = opOutflows,
+            netOperatingCash = netOp,
+            investingInflows = invInflows,
+            investingOutflows = invOutflows,
+            netInvestingCash = netInv,
+            financingInflows = finInflows,
+            financingOutflows = finOutflows,
+            netFinancingCash = netFin,
+            inflows = allInflows,
+            outflows = allOutflows,
             totalInflow = totalInflow,
             totalOutflow = totalOutflow,
             netCashFlow = netCashFlow,
             closingCashBalance = openingCashBalance + netCashFlow
         )
+    }
+
+    private fun classifyCashFlowCategory(counterAccount: Account?): CashFlowCategory {
+        if (counterAccount == null) return CashFlowCategory.OPERATING
+        return when (counterAccount.type) {
+            AccountType.REVENUE, AccountType.EXPENSE -> CashFlowCategory.OPERATING
+            AccountType.ASSET -> {
+                if (counterAccount.subType.isLiquidAsset) CashFlowCategory.OPERATING
+                else CashFlowCategory.INVESTING
+            }
+            AccountType.LIABILITY -> CashFlowCategory.FINANCING
+            AccountType.EQUITY -> CashFlowCategory.FINANCING
+        }
     }
 
     fun buildEquityChangeStatement(

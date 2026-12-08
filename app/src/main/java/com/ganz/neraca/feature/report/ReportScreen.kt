@@ -301,38 +301,73 @@ private fun CashFlowView(report: CashFlowStatementReport, currencyCode: String) 
             }
         }
 
+        // A. OPERATING ACTIVITIES
         NeracaCard {
-            Text("ARUS KAS MASUK", style = MaterialTheme.typography.labelLarge, color = semantic.income)
+            Text("A. AKTIVITAS OPERASIONAL", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(8.dp))
-            if (report.inflows.isEmpty()) {
-                Text("Belum ada arus kas masuk", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (report.operatingInflows.isEmpty() && report.operatingOutflows.isEmpty()) {
+                Text("Tidak ada transaksi operasional kas", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                report.inflows.forEach { item ->
-                    ReportLineRow(item.label, item.amount, currencyCode)
+                report.operatingInflows.forEach { item ->
+                    ReportLineRow("Inflow: ${item.label}", item.amount, currencyCode, valueColor = semantic.income)
+                }
+                report.operatingOutflows.forEach { item ->
+                    ReportLineRow("Outflow: ${item.label}", -item.amount, currencyCode, valueColor = semantic.expense)
                 }
             }
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
-            ReportTotalRow("Total Kas Masuk", report.totalInflow, currencyCode)
+            ReportTotalRow("Kas Bersih Operasional", report.netOperatingCash, currencyCode)
         }
 
+        // B. INVESTING ACTIVITIES
         NeracaCard {
-            Text("ARUS KAS KELUAR", style = MaterialTheme.typography.labelLarge, color = semantic.expense)
+            Text("B. AKTIVITAS INVESTASI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(8.dp))
-            if (report.outflows.isEmpty()) {
-                Text("Belum ada arus kas keluar", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (report.investingInflows.isEmpty() && report.investingOutflows.isEmpty()) {
+                Text("Tidak ada transaksi investasi kas", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                report.outflows.forEach { item ->
-                    ReportLineRow(item.label, item.amount, currencyCode)
+                report.investingInflows.forEach { item ->
+                    ReportLineRow("Inflow: ${item.label}", item.amount, currencyCode, valueColor = semantic.income)
+                }
+                report.investingOutflows.forEach { item ->
+                    ReportLineRow("Outflow: ${item.label}", -item.amount, currencyCode, valueColor = semantic.expense)
                 }
             }
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
-            ReportTotalRow("Total Kas Keluar", report.totalOutflow, currencyCode)
-            Spacer(Modifier.height(6.dp))
-            ReportTotalRow("Arus Kas Bersih", report.netCashFlow, currencyCode)
+            ReportTotalRow("Kas Bersih Investasi", report.netInvestingCash, currencyCode)
+        }
+
+        // C. FINANCING ACTIVITIES
+        NeracaCard {
+            Text("C. AKTIVITAS PENDANAAN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(8.dp))
+            if (report.financingInflows.isEmpty() && report.financingOutflows.isEmpty()) {
+                Text("Tidak ada transaksi pendanaan kas", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                report.financingInflows.forEach { item ->
+                    ReportLineRow("Inflow: ${item.label}", item.amount, currencyCode, valueColor = semantic.income)
+                }
+                report.financingOutflows.forEach { item ->
+                    ReportLineRow("Outflow: ${item.label}", -item.amount, currencyCode, valueColor = semantic.expense)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+            ReportTotalRow("Kas Bersih Pendanaan", report.netFinancingCash, currencyCode)
+        }
+
+        // SUMMARY RECONCILIATION
+        NeracaCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Text("REKONSILIASI ARUS KAS BERSIH", style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(8.dp))
+            ReportTotalRow("Kenaikan / Penurunan Kas Bersih", report.netCashFlow, currencyCode)
+            Spacer(Modifier.height(4.dp))
+            ReportTotalRow("Saldo Kas Akhir Periode", report.closingCashBalance, currencyCode)
         }
     }
 }

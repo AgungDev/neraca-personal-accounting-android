@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.NERACA" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.NERACA" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/neraca_bg_dark</item>
     </style>
 

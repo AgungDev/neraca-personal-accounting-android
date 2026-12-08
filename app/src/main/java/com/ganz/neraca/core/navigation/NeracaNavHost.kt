@@ -36,6 +36,8 @@ import com.ganz.neraca.feature.dashboard.DashboardScreen
 import com.ganz.neraca.feature.journal.JournalScreen
 import com.ganz.neraca.feature.ledger.LedgerScreen
 import com.ganz.neraca.feature.report.ReportScreen
+import com.ganz.neraca.feature.settings.AboutScreen
+import com.ganz.neraca.feature.settings.PeriodScreen
 import com.ganz.neraca.feature.settings.SettingsScreen
 import com.ganz.neraca.feature.splash.DailySplashScreen
 import com.ganz.neraca.feature.transaction.TransactionScreen
@@ -55,6 +57,8 @@ sealed class TopLevelDestination(
 object NeracaRoutes {
     const val LEDGER = "ledger/{accountId}"
     const val SETTINGS = "settings"
+    const val ABOUT = "about"
+    const val PERIODS = "periods"
     fun ledger(accountId: String) = "ledger/$accountId"
 }
 
@@ -225,7 +229,25 @@ private fun NeracaNavHost(
                         popUpTo(TopLevelDestination.Dashboard.route) { inclusive = false }
                         launchSingleTop = true
                     }
+                },
+                onNavigateAbout = {
+                    navController.navigate(NeracaRoutes.ABOUT)
+                },
+                onNavigatePeriods = {
+                    navController.navigate(NeracaRoutes.PERIODS)
                 }
+            )
+        }
+
+        composable(NeracaRoutes.ABOUT) {
+            AboutScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(NeracaRoutes.PERIODS) {
+            PeriodScreen(
+                onBack = { navController.popBackStack() }
             )
         }
     }

@@ -36,14 +36,30 @@ data class IncomeStatementReport(
 
 data class CashFlowItem(
     val label: String,
-    val amount: Long
+    val amount: Long,
+    val category: CashFlowCategory = CashFlowCategory.OPERATING
 )
+
+enum class CashFlowCategory {
+    OPERATING,
+    INVESTING,
+    FINANCING
+}
 
 data class CashFlowStatementReport(
     val startDate: LocalDate,
     val endDate: LocalDate,
     val periodName: String,
     val openingCashBalance: Long,
+    val operatingInflows: List<CashFlowItem>,
+    val operatingOutflows: List<CashFlowItem>,
+    val netOperatingCash: Long,
+    val investingInflows: List<CashFlowItem>,
+    val investingOutflows: List<CashFlowItem>,
+    val netInvestingCash: Long,
+    val financingInflows: List<CashFlowItem>,
+    val financingOutflows: List<CashFlowItem>,
+    val netFinancingCash: Long,
     val inflows: List<CashFlowItem>,
     val outflows: List<CashFlowItem>,
     val totalInflow: Long,

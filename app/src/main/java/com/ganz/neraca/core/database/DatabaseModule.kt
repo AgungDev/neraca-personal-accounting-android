@@ -15,6 +15,7 @@ import com.ganz.neraca.data.local.database.NeracaSeedData
 import com.ganz.neraca.data.local.datastore.SettingsDataStore
 import com.ganz.neraca.data.repository.AccountRepositoryImpl
 import com.ganz.neraca.data.repository.AccountingPeriodRepositoryImpl
+import com.ganz.neraca.data.repository.AppVersionRepositoryImpl
 import com.ganz.neraca.data.repository.BackupRepositoryImpl
 import com.ganz.neraca.data.repository.CategoryRepositoryImpl
 import com.ganz.neraca.data.repository.JournalRepositoryImpl
@@ -22,6 +23,7 @@ import com.ganz.neraca.data.repository.SettingsRepositoryImpl
 import com.ganz.neraca.data.repository.TransactionRepositoryImpl
 import com.ganz.neraca.domain.repository.AccountRepository
 import com.ganz.neraca.domain.repository.AccountingPeriodRepository
+import com.ganz.neraca.domain.repository.AppVersionRepository
 import com.ganz.neraca.domain.repository.BackupRepository
 import com.ganz.neraca.domain.repository.CategoryRepository
 import com.ganz.neraca.domain.repository.JournalRepository
@@ -143,4 +145,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAppVersionRepository(impl: AppVersionRepositoryImpl): AppVersionRepository
 }

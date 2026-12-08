@@ -190,11 +190,14 @@ class JournalViewModel @Inject constructor(
             val activePeriodId = settings.activePeriodId ?: periods.lastOrNull()?.id ?: periods.firstOrNull()?.id.orEmpty()
             val activePeriod = periods.firstOrNull { it.id == activePeriodId } ?: periods.lastOrNull()
 
-            val assetAcc = current.accounts.firstOrNull { it.name.contains("Aset", ignoreCase = true) || it.code == "108" }
+            val assetAcc = current.accounts.firstOrNull { it.code == "106" }
+                ?: current.accounts.firstOrNull { it.name.contains("Aset", ignoreCase = true) }
                 ?: current.accounts.firstOrNull { it.code == "101" } ?: current.accounts.firstOrNull()
             val bankAcc = current.accounts.firstOrNull { it.code == "102" }
                 ?: current.accounts.firstOrNull()
-            val debtAcc = current.accounts.firstOrNull { it.name.contains("Motor", ignoreCase = true) || it.code == "202" }
+            val debtAcc = current.accounts.firstOrNull { it.code == "203" }
+                ?: current.accounts.firstOrNull { it.name.contains("Motor", ignoreCase = true) }
+                ?: current.accounts.firstOrNull { it.code == "202" }
                 ?: current.accounts.firstOrNull { it.type == com.ganz.neraca.domain.model.AccountType.LIABILITY } ?: current.accounts.firstOrNull()
 
             val defaultDate = calculateDefaultDateForPeriod(activePeriod)
@@ -228,9 +231,12 @@ class JournalViewModel @Inject constructor(
             val activePeriodId = settings.activePeriodId ?: periods.lastOrNull()?.id ?: periods.firstOrNull()?.id.orEmpty()
             val activePeriod = periods.firstOrNull { it.id == activePeriodId } ?: periods.lastOrNull()
 
-            val debtAcc = current.accounts.firstOrNull { it.name.contains("Motor", ignoreCase = true) || it.code == "202" }
+            val debtAcc = current.accounts.firstOrNull { it.code == "203" }
+                ?: current.accounts.firstOrNull { it.name.contains("Motor", ignoreCase = true) }
+                ?: current.accounts.firstOrNull { it.code == "202" }
                 ?: current.accounts.firstOrNull { it.type == com.ganz.neraca.domain.model.AccountType.LIABILITY } ?: current.accounts.firstOrNull()
-            val interestAcc = current.accounts.firstOrNull { it.name.contains("Bunga", ignoreCase = true) || it.code == "509" }
+            val interestAcc = current.accounts.firstOrNull { it.code == "507" }
+                ?: current.accounts.firstOrNull { it.name.contains("Bunga", ignoreCase = true) }
                 ?: current.accounts.firstOrNull { it.type == com.ganz.neraca.domain.model.AccountType.EXPENSE } ?: current.accounts.firstOrNull()
             val bankAcc = current.accounts.firstOrNull { it.code == "102" }
                 ?: current.accounts.firstOrNull()

@@ -231,3 +231,32 @@ class CreateClosingJournalUseCase @Inject constructor(
         return Result.success(closingEntry)
     }
 }
+
+class ReopenPeriodUseCase @Inject constructor(
+    private val periodRepository: AccountingPeriodRepository,
+    private val journalRepository: JournalRepository,
+    private val reverseJournalUseCase: ReverseJournalUseCase
+) {
+    suspend operator fun invoke(periodId: String): Result<Unit> {
+        val period = periodRepository.getPeriodById(periodId)
+            ?: return Result.failure(IllegalArgumentException("Periode akuntansi tidak ditemukan."))
+        if (period.status != PeriodStatus.CLOSED) {
+            return Result.failure(IllegalStateException("Periode ${period.name} masih dalam keadaan terbuka."))
+        }
+
+        val postedEntries = journalRepository.getPostedJournalEntries()
+        val closingEntry = postedEntries.firstOrNull {
+            it.periodId == period.id && it.type == JournalType.CLOSING && it.status == JournalStatus.POSTED
+        }
+
+        if (closingEntry != null) {
+            val reversalResult = reverseJournalUseCase(closingEntry.id, period.id)
+            if (reversalResult.isFailure) {
+                return Result.failure(reversalResult.exceptionOrNull()!!)
+            }
+        }
+
+        periodRepository.updatePeriodStatus(period.id, PeriodStatus.OPEN, null)
+        return Result.success(Unit)
+    }
+}

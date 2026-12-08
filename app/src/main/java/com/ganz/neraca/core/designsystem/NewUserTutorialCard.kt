@@ -305,10 +305,10 @@ private fun Step2AccountsContent(onNavigateAccounts: () -> Unit) {
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AccountGuideCard(
-                code = "202",
+                code = "203",
                 name = "Utang Kredit Motor",
                 type = "Liabilitas (Kewajiban)",
-                desc = "Menampung saldo sisa pokok pinjaman motor"
+                desc = "Akun spesifik sisa pokok pinjaman motor (Kode 202 tetap akun default umum)"
             )
             AccountGuideCard(
                 code = "509",

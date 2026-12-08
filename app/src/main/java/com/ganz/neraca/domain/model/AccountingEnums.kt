@@ -50,7 +50,8 @@ enum class JournalType(val label: String) {
     GENERAL("Jurnal Umum"),
     ADJUSTING("Jurnal Penyesuaian"),
     CLOSING("Jurnal Penutup"),
-    REVERSING("Jurnal Pembalik")
+    REVERSING("Jurnal Pembalik"),
+    OPENING("Saldo Awal")
 }
 
 enum class JournalStatus(val label: String) {

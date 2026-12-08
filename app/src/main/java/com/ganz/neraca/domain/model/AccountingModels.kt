@@ -22,6 +22,17 @@ data class AccountWithBalance(
     val balance: Long
 )
 
+data class FixedAssetDepreciation(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val assetAccountId: String,
+    val depreciationExpenseAccountId: String,
+    val accumulatedDepreciationAccountId: String,
+    val acquisitionCost: Long,
+    val salvageValue: Long,
+    val usefulLifeYears: Int,
+    val startDate: LocalDate
+)
+
 data class Category(
     val id: String,
     val name: String,

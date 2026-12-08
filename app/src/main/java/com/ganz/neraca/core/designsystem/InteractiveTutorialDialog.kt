@@ -160,7 +160,7 @@ fun InteractiveTutorialDialog(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            AccountMiniCard("202", "Utang Kredit Motor", "Liabilitas (Kewajiban)")
+                            AccountMiniCard("203", "Utang Kredit Motor", "Liabilitas (Kewajiban)")
                             AccountMiniCard("509", "Beban Bunga Kredit", "Beban (Pengeluaran)")
 
                             Button(

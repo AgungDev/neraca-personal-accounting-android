@@ -2,7 +2,6 @@ package com.ganz.neraca.feature.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,18 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,7 +40,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.ganz.neraca.feature.journal.JournalFormSheet
@@ -70,23 +64,20 @@ import com.ganz.neraca.core.common.DateUtils
 import com.ganz.neraca.core.designsystem.ConfirmActionDialog
 import com.ganz.neraca.core.designsystem.ErrorBanner
 import com.ganz.neraca.core.designsystem.NeracaCard
-import com.ganz.neraca.core.designsystem.NeracaTheme
 import com.ganz.neraca.core.designsystem.SectionHeader
-import com.ganz.neraca.core.designsystem.StatusBadge
-import com.ganz.neraca.domain.model.AccountingPeriod
 import com.ganz.neraca.domain.model.CurrencyOption
-import com.ganz.neraca.domain.model.PeriodStatus
 import com.ganz.neraca.domain.model.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onNavigateAccounts: () -> Unit = {},
+    onNavigateAbout: () -> Unit = {},
+    onNavigatePeriods: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     transactionViewModel: TransactionViewModel = hiltViewModel(),
     journalViewModel: JournalViewModel = hiltViewModel()
@@ -98,8 +89,6 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
 
     var nameInput by remember(state.settings.userName) { mutableStateOf(state.settings.userName) }
-    var showCreatePeriodDialog by remember { mutableStateOf(false) }
-    var periodToggleTarget by remember { mutableStateOf<AccountingPeriod?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
     var showTutorialDialog by remember { mutableStateOf(false) }
@@ -166,12 +155,6 @@ fun SettingsScreen(
         }
     }
 
-    val versionName = remember(context) {
-        runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull() ?: "1.1.0"
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -182,25 +165,6 @@ fun SettingsScreen(
                     }
                 }
             )
-        },
-        bottomBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "NERACA - By Ketek Perry",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "v$versionName",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -228,6 +192,78 @@ fun SettingsScreen(
                             text = state.infoMessage!!,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+            // About & Version Information (Navigation Entry)
+            item {
+                SectionHeader("Tentang & Informasi Versi")
+                Spacer(Modifier.height(8.dp))
+                NeracaCard(
+                    onClick = onNavigateAbout,
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "NERACA v${state.installedVersion.versionName}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "Ketuk untuk melihat riwayat versi dan catatan rilis",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            contentDescription = "Buka Tentang",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            // Accounting Periods (Navigation Entry)
+            item {
+                SectionHeader("Periode Akuntansi")
+                Spacer(Modifier.height(8.dp))
+                val activePeriod = state.periods.firstOrNull { it.id == state.settings.activePeriodId }
+                NeracaCard(
+                    onClick = onNavigatePeriods,
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = activePeriod?.name ?: "Pilih Periode Aktif",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (activePeriod != null) {
+                                    "Aktif: ${DateUtils.formatShort(activePeriod.startDate)} – ${DateUtils.formatShort(activePeriod.endDate)}"
+                                } else {
+                                    "Ketuk untuk mengelola periode akuntansi"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            contentDescription = "Buka Periode",
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -331,7 +367,6 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-
                             Column {
                                 Text(
                                     text = "Panduan Interaktif Pengguna Baru",
@@ -356,63 +391,6 @@ fun SettingsScreen(
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.tertiary,
                                     modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Accounting Periods
-            item {
-                SectionHeader(
-                    title = "Periode Akuntansi",
-                    actionLabel = "+ Periode",
-                    onAction = { showCreatePeriodDialog = true }
-                )
-            }
-
-            items(state.periods, key = { it.id }) { period ->
-                val isActive = period.id == state.settings.activePeriodId
-                val semantic = NeracaTheme.semantic
-                NeracaCard(
-                    onClick = { viewModel.selectActivePeriod(period.id) },
-                    borderColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    contentPadding = PaddingValues(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(period.name, style = MaterialTheme.typography.titleSmall)
-                                if (isActive) {
-                                    StatusBadge(
-                                        text = "Aktif",
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "${DateUtils.formatShort(period.startDate)} – ${DateUtils.formatShort(period.endDate)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            StatusBadge(
-                                text = period.status.label,
-                                containerColor = if (period.status == PeriodStatus.OPEN) semantic.incomeContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = if (period.status == PeriodStatus.OPEN) semantic.income else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            IconButton(onClick = { periodToggleTarget = period }) {
-                                Icon(
-                                    imageVector = if (period.status == PeriodStatus.OPEN) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                                    contentDescription = if (period.status == PeriodStatus.OPEN) "Tutup Periode" else "Buka Kembali"
                                 )
                             }
                         }
@@ -464,38 +442,7 @@ fun SettingsScreen(
                     }
                 }
             }
-
-            // Footer
         }
-    }
-
-    if (showCreatePeriodDialog) {
-        CreatePeriodDialog(
-            onDismiss = { showCreatePeriodDialog = false },
-            onConfirm = { ym ->
-                showCreatePeriodDialog = false
-                viewModel.createMonthlyPeriod(ym)
-            }
-        )
-    }
-
-    if (periodToggleTarget != null) {
-        val target = periodToggleTarget!!
-        val isClosing = target.status == PeriodStatus.OPEN
-        ConfirmActionDialog(
-            title = if (isClosing) "Tutup Periode ${target.name}?" else "Buka Kembali ${target.name}?",
-            message = if (isClosing) {
-                "Periode yang ditutup tidak menerima transaksi atau posting jurnal baru sebelum dibuka kembali."
-            } else {
-                "Periode akan dibuka kembali agar transaksi dan jurnal penyesuaian dapat dicatat."
-            },
-            confirmLabel = if (isClosing) "Tutup Periode" else "Buka Periode",
-            onConfirm = {
-                periodToggleTarget = null
-                viewModel.togglePeriodStatus(target)
-            },
-            onDismiss = { periodToggleTarget = null }
-        )
     }
 
     if (pendingRestoreJson != null) {
@@ -595,38 +542,3 @@ private fun NeracaCard(
     }
 }
 
-@Composable
-private fun CreatePeriodDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (YearMonth) -> Unit
-) {
-    var selectedYm by remember { mutableStateOf(YearMonth.now()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Buat Periode Bulanan") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Pilih bulan dan tahun untuk periode akuntansi baru:", style = MaterialTheme.typography.bodySmall)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(onClick = { selectedYm = selectedYm.minusMonths(1) }) { Text("←") }
-                    Text(DateUtils.formatMonthYear(selectedYm), style = MaterialTheme.typography.titleMedium)
-                    OutlinedButton(onClick = { selectedYm = selectedYm.plusMonths(1) }) { Text("→") }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(selectedYm) }) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Buat")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
-        }
-    )
-}

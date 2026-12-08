@@ -22,6 +22,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    androidResources {
+        localeFilters += listOf("id", "en")
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -42,6 +46,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
+    packaging {
+        resources {
+            excludes += listOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/LICENSE*",
+                "/META-INF/NOTICE*",
+                "/META-INF/DEPENDENCIES",
+                "/META-INF/*.version",
+                "/META-INF/*.kotlin_module"
+            )
+        }
+    }
+
     buildFeatures {
         compose = true
     }
@@ -56,8 +73,6 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
 
     // Compose
     implementation(platform(libs.androidx.compose.bom))

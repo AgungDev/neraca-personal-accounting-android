@@ -1,0 +1,58 @@
+{
+  "app_name": "NERACA",
+  "latest_version": "1.2.0",
+  "versions": [
+    {
+      "version_name": "1.2.0",
+      "version_code": 5,
+      "release_date": "8 December 2026",
+      "title": "Pembaruan Performa & Re-design Architecture",
+      "description": "Optimasi ukuran aplikasi, peningkatan efisiensi memori, serta penambahan fitur informasi versi dan panduan interaktif pengguna baru.",
+      "changes": [
+        "Optimasi R8 Full Mode dan pembersihan resource aplikasi 30%.",
+        "Penambahan menu Informasi Versi dan Riwayat Pembaruan di Pengaturan.",
+        "Tampilan rincian changelog per versi berbasis expandable card.",
+        "Peningkatan stabilitas aplikasi dan efisiensi navigasi.",
+        "Panduan interaktif pengguna baru di Beranda & Pengaturan.",
+        "Dukungan posting transaksi gaji & jurnal kredit motor pada panduan.",
+        "Penyempurnaan neraca saldo dan laporan laba rugi.",
+        "Perbaikan bug kecil pada manajemen akun."
+      ]
+    },
+    {
+      "version_name": "1.1.0",
+      "version_code": 4,
+      "release_date": "4 December 2026",
+      "title": "Optimasi source code and fix bug",
+      "description": "Optimasi kode hingga 90% dari sebelumnya, dan menyelesaikan close responds",
+      "changes": [
+        "Penambahakn Keep Roles",
+        "Optimasi package installer dari 55 MB menjadi 7 MB",
+        "Fix bugs: Tidak bisa melakukan perubahan nama akun ketika akun memiliki saldo"
+      ]
+    },
+    {
+      "version_name": "1.0.1",
+      "version_code": 3,
+      "release_date": "3 December 2026",
+      "title": "Close Testing Upload",
+      "description": "Mengatasi masalah close respond ketika mengganti nama akun",
+      "changes": [
+        "Tidak ada pembahruan"
+      ]
+    },
+    {
+      "version_name": "1.0.0",
+      "version_code": 1,
+      "release_date": "3 December 2026",
+      "title": "Rilis Perdana NERACA",
+      "description": "Rilis awal aplikasi pencatatan keuangan akuntansi NERACA berbasis Double-Entry Bookkeeping.",
+      "changes": [
+        "Pencatatan transaksi Pemasukan, Pengeluaran, Transfer, dan Penyesuaian.",
+        "Jurnal Umum, Buku Besar, dan Laporan Keuangan berbasis Standar Akuntansi.",
+        "Pencadangan dan Pemulihan Data Lokal berbasis JSON.",
+        "Dukungan Mode Terang dan Mode Gelap."
+      ]
+    }
+  ]
+}
