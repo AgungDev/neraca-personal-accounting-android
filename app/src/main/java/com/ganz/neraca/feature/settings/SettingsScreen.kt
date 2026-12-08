@@ -2,7 +2,9 @@ package com.ganz.neraca.feature.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,11 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Restore
@@ -33,6 +37,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -42,6 +47,11 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.ganz.neraca.feature.journal.JournalFormSheet
+import com.ganz.neraca.feature.journal.JournalViewModel
+import com.ganz.neraca.feature.transaction.TransactionFormSheet
+import com.ganz.neraca.feature.transaction.TransactionViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +60,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,9 +86,14 @@ import java.time.YearMonth
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel()
+    onNavigateAccounts: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel(),
+    transactionViewModel: TransactionViewModel = hiltViewModel(),
+    journalViewModel: JournalViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val txState by transactionViewModel.uiState.collectAsStateWithLifecycle()
+    val journalState by journalViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -85,6 +102,29 @@ fun SettingsScreen(
     var periodToggleTarget by remember { mutableStateOf<AccountingPeriod?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
+    var showTutorialDialog by remember { mutableStateOf(false) }
+
+    if (showTutorialDialog) {
+        com.ganz.neraca.core.designsystem.InteractiveTutorialDialog(
+            onDismiss = { showTutorialDialog = false },
+            onStartSalaryTransaction = {
+                showTutorialDialog = false
+                transactionViewModel.openPrefilledSalaryForm()
+            },
+            onNavigateAccounts = {
+                showTutorialDialog = false
+                onNavigateAccounts()
+            },
+            onStartCaseAJournal = {
+                showTutorialDialog = false
+                journalViewModel.openPrefilledCaseAForm()
+            },
+            onStartCaseBJournal = {
+                showTutorialDialog = false
+                journalViewModel.openPrefilledCaseBForm()
+            }
+        )
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -272,6 +312,57 @@ fun SettingsScreen(
                 }
             }
 
+            // Help & Tutorial
+            item {
+                SectionHeader("Bantuan & Panduan")
+                Spacer(Modifier.height(8.dp))
+                NeracaCard(
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f),
+                    borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f),
+                    onClick = { showTutorialDialog = true },
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+
+                            Column {
+                                Text(
+                                    text = "Panduan Interaktif Pengguna Baru",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = "Pelajari cara posting gaji, akun & jurnal kredit motor",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Button(onClick = { showTutorialDialog = true }) {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Lightbulb,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Accounting Periods
             item {
                 SectionHeader(
@@ -434,6 +525,61 @@ fun SettingsScreen(
             },
             onDismiss = { showResetConfirm = false }
         )
+    }
+
+    if (txState.isFormOpen) {
+        ModalBottomSheet(
+            onDismissRequest = transactionViewModel::closeForm,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            TransactionFormSheet(
+                form = txState.form,
+                accounts = txState.accounts,
+                categories = txState.categories,
+                periods = txState.periods,
+                currencyCode = txState.currencyCode,
+                errorMessage = txState.errorMessage,
+                onTypeChange = transactionViewModel::updateFormType,
+                onDateChange = transactionViewModel::updateFormDate,
+                onAmountChange = transactionViewModel::updateFormAmount,
+                onDescriptionChange = transactionViewModel::updateFormDescription,
+                onNotesChange = transactionViewModel::updateFormNotes,
+                onCategorySelect = { catId ->
+                    txState.categories.firstOrNull { it.id == catId }?.let { transactionViewModel.updateFormCategory(it) }
+                },
+                onDebitAccountChange = transactionViewModel::updateFormDebitAccount,
+                onCreditAccountChange = transactionViewModel::updateFormCreditAccount,
+                onPeriodChange = transactionViewModel::updateFormPeriod,
+                onSaveDraft = { transactionViewModel.saveTransaction(postImmediately = false) },
+                onSaveAndPost = { transactionViewModel.saveTransaction(postImmediately = true) }
+            )
+        }
+    }
+
+    if (journalState.isFormOpen) {
+        ModalBottomSheet(
+            onDismissRequest = journalViewModel::closeForm,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            JournalFormSheet(
+                form = journalState.form,
+                accounts = journalState.accounts,
+                periods = journalState.periods,
+                currencyCode = journalState.currencyCode,
+                errorMessage = journalState.errorMessage,
+                onTypeChange = journalViewModel::updateFormType,
+                onDateChange = journalViewModel::updateFormDate,
+                onDescriptionChange = journalViewModel::updateFormDescription,
+                onPeriodChange = journalViewModel::updateFormPeriod,
+                onAddLine = journalViewModel::addLine,
+                onRemoveLine = journalViewModel::removeLine,
+                onLineAccountChange = journalViewModel::updateLineAccount,
+                onLineDebitChange = journalViewModel::updateLineDebit,
+                onLineCreditChange = journalViewModel::updateLineCredit,
+                onSaveDraft = { journalViewModel.saveJournal(postImmediately = false) },
+                onSaveAndPost = { journalViewModel.saveJournal(postImmediately = true) }
+            )
+        }
     }
 }
 

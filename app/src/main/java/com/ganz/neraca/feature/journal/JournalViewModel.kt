@@ -72,8 +72,8 @@ data class JournalUiState(
 class JournalViewModel @Inject constructor(
     private val journalRepository: JournalRepository,
     accountRepository: AccountRepository,
-    periodRepository: AccountingPeriodRepository,
-    settingsRepository: SettingsRepository,
+    private val periodRepository: AccountingPeriodRepository,
+    private val settingsRepository: SettingsRepository,
     private val saveOrPostManualJournalUseCase: SaveOrPostManualJournalUseCase,
     private val reverseJournalUseCase: ReverseJournalUseCase,
     private val createClosingJournalUseCase: CreateClosingJournalUseCase
@@ -101,7 +101,7 @@ class JournalViewModel @Inject constructor(
             entries = entries,
             accounts = accounts.filter { it.isActive },
             periods = periods,
-            activePeriodId = settings.activePeriodId ?: periods.firstOrNull()?.id.orEmpty(),
+            activePeriodId = settings.activePeriodId ?: periods.lastOrNull()?.id ?: periods.firstOrNull()?.id.orEmpty(),
             currencyCode = settings.currencyCode
         )
     }
@@ -118,7 +118,11 @@ class JournalViewModel @Inject constructor(
         dataFlow,
         localState
     ) { data, local ->
-        val filtered = data.entries.filter { local.typeFilter == null || it.type == local.typeFilter }
+        val filtered = data.entries.filter { entry ->
+            val matchPeriod = data.activePeriodId.isBlank() || entry.periodId == data.activePeriodId
+            val matchType = local.typeFilter == null || entry.type == local.typeFilter
+            matchPeriod && matchType
+        }
         JournalUiState(
             isLoading = false,
             currencyCode = data.currencyCode,
@@ -149,23 +153,108 @@ class JournalViewModel @Inject constructor(
     }
 
     fun openNewJournalForm(type: JournalType = JournalType.GENERAL) {
-        val current = uiState.value
-        val acc1 = current.accounts.firstOrNull()?.id.orEmpty()
-        val acc2 = current.accounts.getOrNull(1)?.id ?: acc1
-        localState.update {
-            it.copy(
-                isFormOpen = true,
-                errorMessage = null,
-                selectedEntry = null,
-                form = JournalFormState(
-                    type = type,
-                    periodId = current.activePeriodId,
-                    lines = listOf(
-                        EditableJournalLine(accountId = acc1),
-                        EditableJournalLine(accountId = acc2)
+        viewModelScope.launch {
+            val settings = settingsRepository.getSettings()
+            val periods = periodRepository.getAllPeriods()
+            val current = uiState.value
+            val activePeriodId = settings.activePeriodId ?: periods.lastOrNull()?.id ?: periods.firstOrNull()?.id.orEmpty()
+            val activePeriod = periods.firstOrNull { it.id == activePeriodId } ?: periods.lastOrNull()
+
+            val acc1 = current.accounts.firstOrNull()?.id.orEmpty()
+            val acc2 = current.accounts.getOrNull(1)?.id ?: acc1
+            val defaultDate = calculateDefaultDateForPeriod(activePeriod)
+            localState.update {
+                it.copy(
+                    isFormOpen = true,
+                    errorMessage = null,
+                    selectedEntry = null,
+                    form = JournalFormState(
+                        type = type,
+                        date = defaultDate,
+                        periodId = activePeriodId,
+                        lines = listOf(
+                            EditableJournalLine(accountId = acc1),
+                            EditableJournalLine(accountId = acc2)
+                        )
                     )
                 )
-            )
+            }
+        }
+    }
+
+    fun openPrefilledCaseAForm() {
+        viewModelScope.launch {
+            val settings = settingsRepository.getSettings()
+            val periods = periodRepository.getAllPeriods()
+            val current = uiState.value
+            val activePeriodId = settings.activePeriodId ?: periods.lastOrNull()?.id ?: periods.firstOrNull()?.id.orEmpty()
+            val activePeriod = periods.firstOrNull { it.id == activePeriodId } ?: periods.lastOrNull()
+
+            val assetAcc = current.accounts.firstOrNull { it.name.contains("Aset", ignoreCase = true) || it.code == "108" }
+                ?: current.accounts.firstOrNull { it.code == "101" } ?: current.accounts.firstOrNull()
+            val bankAcc = current.accounts.firstOrNull { it.code == "102" }
+                ?: current.accounts.firstOrNull()
+            val debtAcc = current.accounts.firstOrNull { it.name.contains("Motor", ignoreCase = true) || it.code == "202" }
+                ?: current.accounts.firstOrNull { it.type == com.ganz.neraca.domain.model.AccountType.LIABILITY } ?: current.accounts.firstOrNull()
+
+            val defaultDate = calculateDefaultDateForPeriod(activePeriod)
+
+            localState.update {
+                it.copy(
+                    isFormOpen = true,
+                    errorMessage = null,
+                    selectedEntry = null,
+                    form = JournalFormState(
+                        type = JournalType.GENERAL,
+                        date = defaultDate,
+                        description = "Pembelian Kredit Motor & Transfer DP",
+                        periodId = activePeriodId,
+                        lines = listOf(
+                            EditableJournalLine(accountId = assetAcc?.id.orEmpty(), debitText = "30000000", creditText = "", description = "Pembelian kredit motor"),
+                            EditableJournalLine(accountId = bankAcc?.id.orEmpty(), debitText = "", creditText = "1500000", description = "Transfer DP motor"),
+                            EditableJournalLine(accountId = debtAcc?.id.orEmpty(), debitText = "", creditText = "28500000", description = "Sisa pokok pinjaman")
+                        )
+                    )
+                )
+            }
+        }
+    }
+
+    fun openPrefilledCaseBForm() {
+        viewModelScope.launch {
+            val settings = settingsRepository.getSettings()
+            val periods = periodRepository.getAllPeriods()
+            val current = uiState.value
+            val activePeriodId = settings.activePeriodId ?: periods.lastOrNull()?.id ?: periods.firstOrNull()?.id.orEmpty()
+            val activePeriod = periods.firstOrNull { it.id == activePeriodId } ?: periods.lastOrNull()
+
+            val debtAcc = current.accounts.firstOrNull { it.name.contains("Motor", ignoreCase = true) || it.code == "202" }
+                ?: current.accounts.firstOrNull { it.type == com.ganz.neraca.domain.model.AccountType.LIABILITY } ?: current.accounts.firstOrNull()
+            val interestAcc = current.accounts.firstOrNull { it.name.contains("Bunga", ignoreCase = true) || it.code == "509" }
+                ?: current.accounts.firstOrNull { it.type == com.ganz.neraca.domain.model.AccountType.EXPENSE } ?: current.accounts.firstOrNull()
+            val bankAcc = current.accounts.firstOrNull { it.code == "102" }
+                ?: current.accounts.firstOrNull()
+
+            val defaultDate = calculateDefaultDateForPeriod(activePeriod)
+
+            localState.update {
+                it.copy(
+                    isFormOpen = true,
+                    errorMessage = null,
+                    selectedEntry = null,
+                    form = JournalFormState(
+                        type = JournalType.GENERAL,
+                        date = defaultDate,
+                        description = "Pembayaran Cicilan Motor Bulan Ke-1",
+                        periodId = activePeriodId,
+                        lines = listOf(
+                            EditableJournalLine(accountId = debtAcc?.id.orEmpty(), debitText = "791667", creditText = "", description = "Angsuran pokok bulan ke-1"),
+                            EditableJournalLine(accountId = interestAcc?.id.orEmpty(), debitText = "358333", creditText = "", description = "Bunga cicilan bulan ke-1"),
+                            EditableJournalLine(accountId = bankAcc?.id.orEmpty(), debitText = "", creditText = "1150000", description = "Autodebet / transfer cicilan")
+                        )
+                    )
+                )
+            }
         }
     }
 
@@ -384,5 +473,15 @@ class JournalViewModel @Inject constructor(
 
     fun clearMessages() {
         localState.update { it.copy(errorMessage = null, infoMessage = null) }
+    }
+
+    private fun calculateDefaultDateForPeriod(activePeriod: AccountingPeriod?): LocalDate {
+        if (activePeriod == null) return LocalDate.now()
+        val today = LocalDate.now()
+        return when {
+            today < activePeriod.startDate -> activePeriod.startDate
+            today > activePeriod.endDate -> activePeriod.endDate
+            else -> today
+        }
     }
 }

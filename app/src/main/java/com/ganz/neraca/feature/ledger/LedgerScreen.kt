@@ -113,11 +113,18 @@ fun LedgerScreen(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                 )
                             }
-                            StatusBadge(
-                                text = "Mutasi: ${state.rows.size}",
-                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                StatusBadge(
+                                    text = state.activePeriodName ?: "Periode Aktif",
+                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                StatusBadge(
+                                    text = "Mutasi: ${state.rows.size}",
+                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f),
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
                         Spacer(Modifier.height(12.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

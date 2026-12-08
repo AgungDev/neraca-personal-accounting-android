@@ -92,37 +92,36 @@ fun ReportScreen(
             }
         }
 
-        // Period Selector
-        if (state.periods.isNotEmpty() && state.selectedPeriod != null) {
+        // Active Period Info (Bound to Settings)
+        if (state.selectedPeriod != null) {
             item {
-                var expanded by remember { mutableStateOf(false) }
                 val selected = state.selectedPeriod!!
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = it }
+                NeracaCard(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                 ) {
-                    OutlinedTextField(
-                        value = "${selected.name} (${DateUtils.formatShort(selected.startDate)} - ${DateUtils.formatShort(selected.endDate)})",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Periode Laporan") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium
-                    )
-                    ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        state.periods.forEach { p ->
-                            DropdownMenuItem(
-                                text = { Text("${p.name} • ${p.status.label}") },
-                                onClick = {
-                                    viewModel.selectPeriod(p.id)
-                                    expanded = false
-                                }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Periode Laporan Aktif",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                            )
+                            Text(
+                                text = "${selected.name} (${DateUtils.formatShort(selected.startDate)} - ${DateUtils.formatShort(selected.endDate)})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
+                        StatusBadge(
+                            text = "Terikat Settings",
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
                     }
                 }
             }

@@ -64,8 +64,8 @@ class TransactionViewModel @Inject constructor(
     transactionRepository: TransactionRepository,
     accountRepository: AccountRepository,
     categoryRepository: CategoryRepository,
-    periodRepository: AccountingPeriodRepository,
-    settingsRepository: SettingsRepository,
+    private val periodRepository: AccountingPeriodRepository,
+    private val settingsRepository: SettingsRepository,
     private val saveTransactionUseCase: SaveTransactionUseCase,
     private val postDraftTransactionUseCase: PostDraftTransactionUseCase,
     private val deleteDraftTransactionUseCase: DeleteDraftTransactionUseCase
@@ -96,7 +96,7 @@ class TransactionViewModel @Inject constructor(
             accounts = accounts.filter { it.isActive },
             categories = categories.filter { it.isActive },
             periods = periods,
-            activePeriodId = settings.activePeriodId ?: periods.firstOrNull()?.id.orEmpty(),
+            activePeriodId = settings.activePeriodId ?: periods.lastOrNull()?.id ?: periods.firstOrNull()?.id.orEmpty(),
             currencyCode = settings.currencyCode
         )
     }
@@ -115,12 +115,13 @@ class TransactionViewModel @Inject constructor(
         localState
     ) { data, local ->
         val filtered = data.transactions.filter { tx ->
+            val matchPeriod = data.activePeriodId.isBlank() || tx.periodId == data.activePeriodId
             val matchSearch = local.searchQuery.isBlank() ||
                 tx.description.contains(local.searchQuery, ignoreCase = true) ||
                 (tx.categoryName?.contains(local.searchQuery, ignoreCase = true) == true)
             val matchType = local.typeFilter == null || tx.type == local.typeFilter
             val matchStatus = local.statusFilter == null || tx.status == local.statusFilter
-            matchSearch && matchType && matchStatus
+            matchPeriod && matchSearch && matchType && matchStatus
         }
         TransactionUiState(
             isLoading = false,
@@ -164,15 +165,62 @@ class TransactionViewModel @Inject constructor(
     }
 
     fun openNewForm() {
-        val current = uiState.value
-        val defaultForm = defaultFormForType(
-            type = TransactionType.EXPENSE,
-            accounts = current.accounts,
-            categories = current.categories,
-            periodId = current.activePeriodId
-        )
-        localState.update {
-            it.copy(isFormOpen = true, form = defaultForm, errorMessage = null, selectedTransaction = null)
+        viewModelScope.launch {
+            val settings = settingsRepository.getSettings()
+            val periods = periodRepository.getAllPeriods()
+            val current = uiState.value
+            val activePeriodId = settings.activePeriodId ?: periods.lastOrNull()?.id ?: periods.firstOrNull()?.id.orEmpty()
+            val activePeriod = periods.firstOrNull { it.id == activePeriodId } ?: periods.lastOrNull()
+            val defaultForm = defaultFormForType(
+                type = TransactionType.EXPENSE,
+                accounts = current.accounts,
+                categories = current.categories,
+                periodId = activePeriodId,
+                activePeriod = activePeriod
+            )
+            localState.update {
+                it.copy(isFormOpen = true, form = defaultForm, errorMessage = null, selectedTransaction = null)
+            }
+        }
+    }
+
+    fun openPrefilledSalaryForm() {
+        viewModelScope.launch {
+            val settings = settingsRepository.getSettings()
+            val periods = periodRepository.getAllPeriods()
+            val current = uiState.value
+            val activePeriodId = settings.activePeriodId ?: periods.lastOrNull()?.id ?: periods.firstOrNull()?.id.orEmpty()
+            val activePeriod = periods.firstOrNull { it.id == activePeriodId } ?: periods.lastOrNull()
+
+            val salaryCat = current.categories.firstOrNull { it.name.contains("Gaji", ignoreCase = true) }
+                ?: current.categories.firstOrNull { it.transactionType == TransactionType.INCOME }
+            val bankAcc = current.accounts.firstOrNull { it.code == "102" }
+                ?: current.accounts.firstOrNull { it.code == "101" }
+                ?: current.accounts.firstOrNull()
+            val revAcc = current.accounts.firstOrNull { it.code == "401" }
+                ?: current.accounts.firstOrNull { it.type == com.ganz.neraca.domain.model.AccountType.REVENUE }
+                ?: current.accounts.firstOrNull()
+
+            val defaultDate = calculateDefaultDateForPeriod(activePeriod)
+
+            localState.update {
+                it.copy(
+                    isFormOpen = true,
+                    errorMessage = null,
+                    selectedTransaction = null,
+                    form = TransactionFormState(
+                        type = TransactionType.INCOME,
+                        date = defaultDate,
+                        amountText = "12000000",
+                        description = "Gaji Bulan Ini",
+                        notes = "Tutorial Posting Gaji",
+                        categoryId = salaryCat?.id,
+                        debitAccountId = bankAcc?.id.orEmpty(),
+                        creditAccountId = revAcc?.id.orEmpty(),
+                        periodId = activePeriodId
+                    )
+                )
+            }
         }
     }
 
@@ -350,7 +398,8 @@ class TransactionViewModel @Inject constructor(
         type: TransactionType,
         accounts: List<Account>,
         categories: List<Category>,
-        periodId: String
+        periodId: String,
+        activePeriod: AccountingPeriod? = null
     ): TransactionFormState {
         val cashAcc = accounts.firstOrNull { it.code == "101" } ?: accounts.firstOrNull()
         val bankAcc = accounts.firstOrNull { it.code == "102" } ?: cashAcc
@@ -366,12 +415,25 @@ class TransactionViewModel @Inject constructor(
             TransactionType.ADJUSTMENT -> (cashAcc?.id.orEmpty()) to (accounts.firstOrNull { it.code == "301" }?.id ?: bankAcc?.id.orEmpty())
         }
 
+        val defaultDate = calculateDefaultDateForPeriod(activePeriod)
+
         return TransactionFormState(
             type = type,
+            date = defaultDate,
             categoryId = firstCat?.id,
             debitAccountId = debitId,
             creditAccountId = creditId,
             periodId = periodId
         )
+    }
+
+    private fun calculateDefaultDateForPeriod(activePeriod: AccountingPeriod?): LocalDate {
+        if (activePeriod == null) return LocalDate.now()
+        val today = LocalDate.now()
+        return when {
+            today < activePeriod.startDate -> activePeriod.startDate
+            today > activePeriod.endDate -> activePeriod.endDate
+            else -> today
+        }
     }
 }

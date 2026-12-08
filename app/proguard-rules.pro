@@ -37,5 +37,24 @@
     @androidx.room.Dao *;
 }
 
-# 6. Preservation for Stack Traces
--keepattributes SourceFile,LineNumberTable
+# 6. NERACA App Models, Entities, Daos, and ViewModels
+-keep class com.ganz.neraca.domain.model.** { *; }
+-keep class com.ganz.neraca.data.local.entity.** { *; }
+-keep class com.ganz.neraca.data.local.dao.** { *; }
+-keep class com.ganz.neraca.feature.** { *; }
+-keep class com.ganz.neraca.core.** { *; }
+
+# 7. Hilt Dependency Injection Preservation
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
+-keepclassmembers class * {
+    @dagger.hilt.android.AndroidEntryPoint *;
+    @dagger.hilt.android.HiltAndroidApp *;
+    @dagger.hilt.android.lifecycle.HiltViewModel *;
+    @javax.inject.Inject *;
+}
+-keep,allowobfuscation @dagger.hilt.android.lifecycle.HiltViewModel class * {
+    <init>(...);
+}
+
+# 8. Preservation for Stack Traces & Debugging Info
+-keepattributes SourceFile,LineNumberTable,Signature

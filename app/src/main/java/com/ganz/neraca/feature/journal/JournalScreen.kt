@@ -56,6 +56,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,11 +94,29 @@ import kotlin.math.abs
 @Composable
 fun JournalScreen(
     contentPadding: PaddingValues,
+    openCaseAImmediately: Boolean = false,
+    openCaseBImmediately: Boolean = false,
+    onConsumeCaseATrigger: () -> Unit = {},
+    onConsumeCaseBTrigger: () -> Unit = {},
     viewModel: JournalViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var reverseTarget by remember { mutableStateOf<JournalEntry?>(null) }
     var deleteTargetId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(openCaseAImmediately) {
+        if (openCaseAImmediately) {
+            viewModel.openPrefilledCaseAForm()
+            onConsumeCaseATrigger()
+        }
+    }
+
+    LaunchedEffect(openCaseBImmediately) {
+        if (openCaseBImmediately) {
+            viewModel.openPrefilledCaseBForm()
+            onConsumeCaseBTrigger()
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (state.isLoading) {
@@ -510,7 +529,7 @@ private fun JournalDetailSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun JournalFormSheet(
+internal fun JournalFormSheet(
     form: JournalFormState,
     accounts: List<Account>,
     periods: List<AccountingPeriod>,
@@ -559,49 +578,13 @@ private fun JournalFormSheet(
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Outlined.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(DateUtils.formatShort(form.date))
-            }
-            if (periods.isNotEmpty()) {
-                val selectedPeriod = periods.firstOrNull { it.id == form.periodId } ?: periods.first()
-                var periodExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
-                    expanded = periodExpanded,
-                    onExpandedChange = { periodExpanded = it },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    OutlinedTextField(
-                        value = selectedPeriod.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Periode") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(periodExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium
-                    )
-                    ExposedDropdownMenu(
-                        expanded = periodExpanded,
-                        onDismissRequest = { periodExpanded = false }
-                    ) {
-                        periods.forEach { p ->
-                            DropdownMenuItem(
-                                text = { Text("${p.name} (${p.status.label})") },
-                                onClick = {
-                                    onPeriodChange(p.id)
-                                    periodExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        // Date Selection (Day Picker within Active Period)
+        val activePeriod = periods.firstOrNull { it.id == form.periodId } ?: periods.firstOrNull()
+        com.ganz.neraca.core.designsystem.ActivePeriodDayPickerField(
+            selectedDate = form.date,
+            activePeriod = activePeriod,
+            onDateSelected = onDateChange
+        )
 
         OutlinedTextField(
             value = form.description,

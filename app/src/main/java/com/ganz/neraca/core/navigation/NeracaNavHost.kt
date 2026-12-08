@@ -20,9 +20,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,7 +89,6 @@ private fun NeracaMainScaffold() {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-    var openAddTx by remember { mutableStateOf(false) }
 
     val showBottomBar = bottomDestinations.any { dest ->
         currentDestination?.hierarchy?.any { it.route == dest.route } == true
@@ -113,10 +109,11 @@ private fun NeracaMainScaffold() {
                             onClick = {
                                 navController.navigate(dest.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+                                        inclusive = false
+                                        saveState = false
                                     }
                                     launchSingleTop = true
-                                    restoreState = true
+                                    restoreState = false
                                 }
                             },
                             icon = { Icon(dest.icon, contentDescription = dest.label) },
@@ -136,19 +133,7 @@ private fun NeracaMainScaffold() {
     ) { innerPadding ->
         NeracaNavHost(
             navController = navController,
-            contentPadding = innerPadding,
-            openAddTx = openAddTx,
-            onRequestAddTransaction = {
-                openAddTx = true
-                navController.navigate(TopLevelDestination.Transactions.route) {
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        saveState = true
-                    }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
-            onConsumeAddTransaction = { openAddTx = false }
+            contentPadding = innerPadding
         )
     }
 }
@@ -156,10 +141,7 @@ private fun NeracaMainScaffold() {
 @Composable
 private fun NeracaNavHost(
     navController: androidx.navigation.NavHostController,
-    contentPadding: PaddingValues,
-    openAddTx: Boolean,
-    onRequestAddTransaction: () -> Unit,
-    onConsumeAddTransaction: () -> Unit
+    contentPadding: PaddingValues
 ) {
     NavHost(
         navController = navController,
@@ -168,9 +150,22 @@ private fun NeracaNavHost(
         composable(TopLevelDestination.Dashboard.route) {
             DashboardScreen(
                 contentPadding = contentPadding,
-                onAddTransaction = onRequestAddTransaction,
                 onNavigateTransactions = {
                     navController.navigate(TopLevelDestination.Transactions.route) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                onNavigateAccounts = {
+                    navController.navigate(TopLevelDestination.Accounts.route) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                onNavigateJournals = {
+                    navController.navigate(TopLevelDestination.Journals.route) {
                         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                         launchSingleTop = true
                         restoreState = true
@@ -188,8 +183,6 @@ private fun NeracaNavHost(
         composable(TopLevelDestination.Transactions.route) {
             TransactionScreen(
                 contentPadding = contentPadding,
-                openAddImmediately = openAddTx,
-                onConsumeAddTrigger = onConsumeAddTransaction,
                 onNavigateJournals = {
                     navController.navigate(TopLevelDestination.Journals.route) {
                         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -225,7 +218,15 @@ private fun NeracaNavHost(
         }
 
         composable(NeracaRoutes.SETTINGS) {
-            SettingsScreen(onBack = { navController.popBackStack() })
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateAccounts = {
+                    navController.navigate(TopLevelDestination.Accounts.route) {
+                        popUpTo(TopLevelDestination.Dashboard.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
         }
     }
 }

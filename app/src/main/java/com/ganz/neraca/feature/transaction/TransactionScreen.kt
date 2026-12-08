@@ -95,7 +95,9 @@ import java.time.ZoneId
 fun TransactionScreen(
     contentPadding: PaddingValues,
     openAddImmediately: Boolean = false,
+    openSalaryImmediately: Boolean = false,
     onConsumeAddTrigger: () -> Unit = {},
+    onConsumeSalaryTrigger: () -> Unit = {},
     onNavigateJournals: () -> Unit,
     viewModel: TransactionViewModel = hiltViewModel()
 ) {
@@ -106,6 +108,13 @@ fun TransactionScreen(
         if (openAddImmediately) {
             viewModel.openNewForm()
             onConsumeAddTrigger()
+        }
+    }
+
+    LaunchedEffect(openSalaryImmediately) {
+        if (openSalaryImmediately) {
+            viewModel.openPrefilledSalaryForm()
+            onConsumeSalaryTrigger()
         }
     }
 
@@ -533,7 +542,7 @@ private fun DetailLine(label: String, value: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TransactionFormSheet(
+internal fun TransactionFormSheet(
     form: TransactionFormState,
     accounts: List<Account>,
     categories: List<com.ganz.neraca.domain.model.Category>,
@@ -620,58 +629,13 @@ private fun TransactionFormSheet(
             shape = MaterialTheme.shapes.medium
         )
 
-        // Date & Period Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedButton(
-                onClick = { showDatePicker = true },
-                modifier = Modifier.weight(1f),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Icon(Icons.Outlined.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(DateUtils.formatShort(form.date), maxLines = 1)
-            }
-
-            if (periods.isNotEmpty()) {
-                val selectedPeriod = periods.firstOrNull { it.id == form.periodId } ?: periods.first()
-                var periodExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
-                    expanded = periodExpanded,
-                    onExpandedChange = { periodExpanded = it },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    OutlinedTextField(
-                        value = selectedPeriod.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Periode") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(periodExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium
-                    )
-                    ExposedDropdownMenu(
-                        expanded = periodExpanded,
-                        onDismissRequest = { periodExpanded = false }
-                    ) {
-                        periods.forEach { p ->
-                            DropdownMenuItem(
-                                text = { Text("${p.name} (${p.status.label})") },
-                                onClick = {
-                                    onPeriodChange(p.id)
-                                    periodExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        // Date Selection (Day Picker within Active Period)
+        val activePeriod = periods.firstOrNull { it.id == form.periodId } ?: periods.firstOrNull()
+        com.ganz.neraca.core.designsystem.ActivePeriodDayPickerField(
+            selectedDate = form.date,
+            activePeriod = activePeriod,
+            onDateSelected = onDateChange
+        )
 
         // Category Selector
         val filteredCats = categories.filter { it.transactionType == form.type }

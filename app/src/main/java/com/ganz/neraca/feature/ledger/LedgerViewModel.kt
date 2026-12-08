@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.ganz.neraca.domain.model.Account
 import com.ganz.neraca.domain.model.LedgerRow
 import com.ganz.neraca.domain.repository.AccountRepository
+import com.ganz.neraca.domain.repository.AccountingPeriodRepository
 import com.ganz.neraca.domain.repository.JournalRepository
 import com.ganz.neraca.domain.repository.SettingsRepository
 import com.ganz.neraca.domain.usecase.AccountingEngine
@@ -22,6 +23,7 @@ data class LedgerUiState(
     val currencyCode: String = "IDR",
     val accounts: List<Account> = emptyList(),
     val selectedAccount: Account? = null,
+    val activePeriodName: String? = null,
     val rows: List<LedgerRow> = emptyList(),
     val totalDebit: Long = 0L,
     val totalCredit: Long = 0L,
@@ -33,6 +35,7 @@ class LedgerViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     accountRepository: AccountRepository,
     journalRepository: JournalRepository,
+    periodRepository: AccountingPeriodRepository,
     settingsRepository: SettingsRepository,
     private val accountingEngine: AccountingEngine
 ) : ViewModel() {
@@ -43,14 +46,25 @@ class LedgerViewModel @Inject constructor(
     val uiState: StateFlow<LedgerUiState> = combine(
         accountRepository.observeAccounts(),
         journalRepository.observeJournalEntries(),
+        periodRepository.observePeriods(),
         settingsRepository.observeSettings(),
         selectedAccountId
-    ) { accounts, entries, settings, chosenId ->
+    ) { accounts, entries, periods, settings, chosenId ->
         val sortedAccounts = accounts.sortedBy { it.code }
         val activeAccount = sortedAccounts.firstOrNull { it.id == chosenId }
             ?: sortedAccounts.firstOrNull()
+
+        val activePeriod = periods.firstOrNull { it.id == settings.activePeriodId }
+            ?: periods.firstOrNull()
+
+        val periodEntries = if (activePeriod != null) {
+            entries.filter { it.periodId == activePeriod.id }
+        } else {
+            entries
+        }
+
         val rows = if (activeAccount != null) {
-            accountingEngine.buildLedgerRows(activeAccount, entries)
+            accountingEngine.buildLedgerRows(activeAccount, periodEntries)
         } else {
             emptyList()
         }
@@ -63,6 +77,7 @@ class LedgerViewModel @Inject constructor(
             currencyCode = settings.currencyCode,
             accounts = sortedAccounts,
             selectedAccount = activeAccount,
+            activePeriodName = activePeriod?.name,
             rows = rows,
             totalDebit = totalDebit,
             totalCredit = totalCredit,

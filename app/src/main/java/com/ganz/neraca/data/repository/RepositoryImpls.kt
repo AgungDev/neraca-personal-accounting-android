@@ -100,6 +100,9 @@ class AccountingPeriodRepositoryImpl @Inject constructor(
     override fun observePeriods(): Flow<List<AccountingPeriod>> =
         periodDao.observeAll().map { list -> list.map { it.toDomain() } }
 
+    override suspend fun getAllPeriods(): List<AccountingPeriod> =
+        periodDao.getAll().map { it.toDomain() }
+
     override suspend fun getPeriodById(id: String): AccountingPeriod? =
         periodDao.getById(id)?.toDomain()
 

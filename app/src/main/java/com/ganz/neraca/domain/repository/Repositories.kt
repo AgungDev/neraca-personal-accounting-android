@@ -29,6 +29,7 @@ interface CategoryRepository {
 
 interface AccountingPeriodRepository {
     fun observePeriods(): Flow<List<AccountingPeriod>>
+    suspend fun getAllPeriods(): List<AccountingPeriod>
     suspend fun getPeriodById(id: String): AccountingPeriod?
     suspend fun getOpenPeriods(): List<AccountingPeriod>
     suspend fun savePeriod(period: AccountingPeriod)

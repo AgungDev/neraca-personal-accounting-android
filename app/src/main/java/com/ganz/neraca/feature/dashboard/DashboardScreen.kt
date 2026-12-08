@@ -30,11 +30,14 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -65,387 +68,423 @@ import com.ganz.neraca.domain.model.MonthlyFlowPoint
 import com.ganz.neraca.domain.model.Transaction
 import com.ganz.neraca.domain.model.TransactionStatus
 import com.ganz.neraca.domain.model.TransactionType
+import com.ganz.neraca.feature.transaction.TransactionFormSheet
+import com.ganz.neraca.feature.transaction.TransactionViewModel
 
-@Preview
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     contentPadding: PaddingValues,
-    onAddTransaction: () -> Unit,
-    onNavigateTransactions: () -> Unit,
-    onNavigateLedger: (String) -> Unit,
-    onNavigateSettings: () -> Unit,
-    viewModel: DashboardViewModel = hiltViewModel()
+    onNavigateTransactions: () -> Unit = {},
+    onNavigateAccounts: () -> Unit = {},
+    onNavigateJournals: () -> Unit = {},
+    onNavigateLedger: (String) -> Unit = {},
+    onNavigateSettings: () -> Unit = {},
+    viewModel: DashboardViewModel = hiltViewModel(),
+    transactionViewModel: TransactionViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val txState by transactionViewModel.uiState.collectAsStateWithLifecycle()
+    val onAddTransaction = { transactionViewModel.openNewForm() }
 
-    if (state.isLoading) {
-        Box(modifier = Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) {
-            LoadingView("Menyiapkan ringkasan keuangan...")
-        }
-        return
-    }
-
-    val currency = state.settings.currencyCode
-    val summary = state.summary
-    val semantic = NeracaTheme.semantic
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            top = contentPadding.calculateTopPadding() + 12.dp,
-            bottom = contentPadding.calculateBottomPadding() + 24.dp,
-            start = 16.dp,
-            end = 16.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Minimalist Header
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        BalanceScaleLogo(
-                            modifier = Modifier.size(26.dp),
-                            primaryColor = MaterialTheme.colorScheme.primary,
-                            accentColor = MaterialTheme.colorScheme.tertiary,
-                            strokeWidthDp = 2.dp
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "Halo, ${state.settings.userName}",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = summary.activePeriod?.let { "Periode ${it.name}" } ?: "NERACA Akuntansi",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                IconButton(onClick = onNavigateSettings) {
-                    Icon(
-                        imageVector = Icons.Outlined.Settings,
-                        contentDescription = "Pengaturan",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (state.isLoading) {
+            Box(modifier = Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) {
+                LoadingView("Menyiapkan ringkasan keuangan...")
             }
-        }
+        } else {
+            val currency = state.settings.currencyCode
+            val summary = state.summary
+            val semantic = NeracaTheme.semantic
 
-        // Hero Net Worth / Ekuitas & Balance Equation Card
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.secondary
-                            )
-                        )
-                    )
-                    .padding(20.dp)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = contentPadding.calculateTopPadding() + 12.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 24.dp,
+                    start = 16.dp,
+                    end = 16.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                // Minimalist Header
+                item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Kekayaan Bersih (Ekuitas)",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                        )
-                        StatusBadge(
-                            text = "Kas: ${com.ganz.neraca.core.common.CurrencyFormatter.formatCompact(summary.liquidCashTotal, currency)}",
-                            containerColor = Color.White.copy(alpha = 0.16f),
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    AmountText(
-                        amount = summary.totalEquity,
-                        currencyCode = currency,
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Total Aset",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            AmountText(
-                                amount = summary.totalAssets,
-                                currencyCode = currency,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(34.dp)
-                                .background(Color.White.copy(alpha = 0.2f))
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Total Kewajiban",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            AmountText(
-                                amount = summary.totalLiabilities,
-                                currencyCode = currency,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Period Income vs Expense Cards
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                NeracaCard(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(14.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(semantic.incomeContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ArrowDownward,
-                                contentDescription = null,
-                                tint = semantic.income,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Pemasukan",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    AmountText(
-                        amount = summary.periodIncome,
-                        currencyCode = currency,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = semantic.income
-                    )
-                    Text(
-                        text = "Periode berjalan",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                NeracaCard(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(14.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(semantic.expenseContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ArrowUpward,
-                                contentDescription = null,
-                                tint = semantic.expense,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Pengeluaran",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    AmountText(
-                        amount = summary.periodExpense,
-                        currencyCode = currency,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = semantic.expense
-                    )
-                    Text(
-                        text = "Surplus: ${com.ganz.neraca.core.common.CurrencyFormatter.formatCompact(summary.netIncomePeriod, currency)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        // Quick Actions Row
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = onAddTransaction,
-                    modifier = Modifier.weight(1f),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Catat Transaksi")
-                }
-                FilledTonalButton(
-                    onClick = {
-                        summary.cashAccounts.firstOrNull()?.let { onNavigateLedger(it.account.id) }
-                    },
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Buku Besar")
-                }
-            }
-        }
-
-        // Cash & Liquid Assets Carousel
-        if (summary.cashAccounts.isNotEmpty()) {
-            item {
-                SectionHeader(title = "Kas & Aset Likuid")
-                Spacer(Modifier.height(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(summary.cashAccounts, key = { it.account.id }) { item ->
-                        NeracaCard(
-                            modifier = Modifier.width(168.dp),
-                            onClick = { onNavigateLedger(item.account.id) },
-                            contentPadding = PaddingValues(14.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = when (item.account.subType) {
-                                        AccountSubType.BANK -> Icons.Outlined.AccountBalance
-                                        else -> Icons.Outlined.AccountBalanceWallet
-                                    },
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
+                                BalanceScaleLogo(
+                                    modifier = Modifier.size(26.dp),
+                                    primaryColor = MaterialTheme.colorScheme.primary,
+                                    accentColor = MaterialTheme.colorScheme.tertiary,
+                                    strokeWidthDp = 2.dp
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Halo, ${state.settings.userName}",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = item.account.code,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = summary.activePeriod?.let { "Periode ${it.name}" } ?: "NERACA Akuntansi",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        IconButton(onClick = onNavigateSettings) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = "Pengaturan",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                // Hero Net Worth / Ekuitas & Balance Equation Card
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.colorScheme.secondary
+                                    )
+                                )
+                            )
+                            .padding(20.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Kekayaan Bersih (Ekuitas)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                                )
+                                StatusBadge(
+                                    text = "Kas: ${com.ganz.neraca.core.common.CurrencyFormatter.formatCompact(summary.liquidCashTotal, currency)}",
+                                    containerColor = Color.White.copy(alpha = 0.16f),
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            AmountText(
+                                amount = summary.totalEquity,
+                                currencyCode = currency,
+                                style = MaterialTheme.typography.displaySmall,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Total Aset",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    AmountText(
+                                        amount = summary.totalAssets,
+                                        currencyCode = currency,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .height(34.dp)
+                                        .background(Color.White.copy(alpha = 0.2f))
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Total Kewajiban",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    AmountText(
+                                        amount = summary.totalLiabilities,
+                                        currencyCode = currency,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Period Income vs Expense Cards
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        NeracaCard(
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(14.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(semantic.incomeContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ArrowDownward,
+                                        contentDescription = null,
+                                        tint = semantic.income,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "Pemasukan",
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
-                            Text(
-                                text = item.account.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(2.dp))
                             AmountText(
-                                amount = item.balance,
+                                amount = summary.periodIncome,
                                 currencyCode = currency,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = semantic.income
                             )
+                            Text(
+                                text = "Periode berjalan",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        NeracaCard(
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(14.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(semantic.expenseContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ArrowUpward,
+                                        contentDescription = null,
+                                        tint = semantic.expense,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "Pengeluaran",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            AmountText(
+                                amount = summary.periodExpense,
+                                currencyCode = currency,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = semantic.expense
+                            )
+                            Text(
+                                text = "Surplus: ${com.ganz.neraca.core.common.CurrencyFormatter.formatCompact(summary.netIncomePeriod, currency)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                // Quick Actions Row
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = onAddTransaction,
+                            modifier = Modifier.weight(1f),
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Catat Transaksi")
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                summary.cashAccounts.firstOrNull()?.let { onNavigateLedger(it.account.id) }
+                            },
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Buku Besar")
+                        }
+                    }
+                }
+
+                // Cash & Liquid Assets Carousel
+                if (summary.cashAccounts.isNotEmpty()) {
+                    item {
+                        SectionHeader(title = "Kas & Aset Likuid")
+                        Spacer(Modifier.height(8.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(summary.cashAccounts, key = { it.account.id }) { item ->
+                                NeracaCard(
+                                    modifier = Modifier.width(168.dp),
+                                    onClick = { onNavigateLedger(item.account.id) },
+                                    contentPadding = PaddingValues(14.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(
+                                            imageVector = when (item.account.subType) {
+                                                AccountSubType.BANK -> Icons.Outlined.AccountBalance
+                                                else -> Icons.Outlined.AccountBalanceWallet
+                                            },
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = item.account.code,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        text = item.account.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    AmountText(
+                                        amount = item.balance,
+                                        currencyCode = currency,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Income vs Expense 6-month Bar Chart
+                item {
+                    SectionHeader(title = "Arus Pemasukan & Pengeluaran")
+                    Spacer(Modifier.height(8.dp))
+                    NeracaCard(modifier = Modifier.fillMaxWidth()) {
+                        IncomeExpenseChart(
+                            points = summary.monthlyFlow,
+                            incomeColor = semantic.income,
+                            expenseColor = semantic.expense,
+                            currencyCode = currency
+                        )
+                    }
+                }
+
+                // Recent Transactions
+                item {
+                    SectionHeader(
+                        title = "Transaksi Terbaru",
+                        actionLabel = if (summary.recentTransactions.isNotEmpty()) "Lihat Semua" else null,
+                        onAction = onNavigateTransactions
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (summary.recentTransactions.isEmpty()) {
+                        NeracaCard(modifier = Modifier.fillMaxWidth()) {
+                            EmptyStateView(
+                                icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                                title = "Belum ada transaksi",
+                                subtitle = "Mulai catat pemasukan, pengeluaran, atau saldo awal kas Anda.",
+                                actionLabel = "Catat Sekarang",
+                                onAction = onAddTransaction
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            summary.recentTransactions.forEach { tx ->
+                                RecentTransactionRow(
+                                    transaction = tx,
+                                    currencyCode = currency,
+                                    onClick = onNavigateTransactions
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Income vs Expense 6-month Bar Chart
-        item {
-            SectionHeader(title = "Arus Pemasukan & Pengeluaran")
-            Spacer(Modifier.height(8.dp))
-            NeracaCard(modifier = Modifier.fillMaxWidth()) {
-                IncomeExpenseChart(
-                    points = summary.monthlyFlow,
-                    incomeColor = semantic.income,
-                    expenseColor = semantic.expense,
-                    currencyCode = currency
+        if (txState.isFormOpen) {
+            ModalBottomSheet(
+                onDismissRequest = transactionViewModel::closeForm,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                TransactionFormSheet(
+                    form = txState.form,
+                    accounts = txState.accounts,
+                    categories = txState.categories,
+                    periods = txState.periods,
+                    currencyCode = txState.currencyCode,
+                    errorMessage = txState.errorMessage,
+                    onTypeChange = transactionViewModel::updateFormType,
+                    onDateChange = transactionViewModel::updateFormDate,
+                    onAmountChange = transactionViewModel::updateFormAmount,
+                    onDescriptionChange = transactionViewModel::updateFormDescription,
+                    onNotesChange = transactionViewModel::updateFormNotes,
+                    onCategorySelect = { catId ->
+                        txState.categories.firstOrNull { it.id == catId }?.let { transactionViewModel.updateFormCategory(it) }
+                    },
+                    onDebitAccountChange = transactionViewModel::updateFormDebitAccount,
+                    onCreditAccountChange = transactionViewModel::updateFormCreditAccount,
+                    onPeriodChange = transactionViewModel::updateFormPeriod,
+                    onSaveDraft = { transactionViewModel.saveTransaction(postImmediately = false) },
+                    onSaveAndPost = { transactionViewModel.saveTransaction(postImmediately = true) }
                 )
-            }
-        }
-
-        // Recent Transactions
-        item {
-            SectionHeader(
-                title = "Transaksi Terbaru",
-                actionLabel = if (summary.recentTransactions.isNotEmpty()) "Lihat Semua" else null,
-                onAction = onNavigateTransactions
-            )
-            Spacer(Modifier.height(8.dp))
-            if (summary.recentTransactions.isEmpty()) {
-                NeracaCard(modifier = Modifier.fillMaxWidth()) {
-                    EmptyStateView(
-                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                        title = "Belum ada transaksi",
-                        subtitle = "Mulai catat pemasukan, pengeluaran, atau saldo awal kas Anda.",
-                        actionLabel = "Catat Sekarang",
-                        onAction = onAddTransaction
-                    )
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    summary.recentTransactions.forEach { tx ->
-                        RecentTransactionRow(
-                            transaction = tx,
-                            currencyCode = currency,
-                            onClick = onNavigateTransactions
-                        )
-                    }
-                }
             }
         }
     }
